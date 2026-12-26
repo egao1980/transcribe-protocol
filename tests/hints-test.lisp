@@ -88,10 +88,16 @@
       (ok (equal '(-5 0) seen))
       (ok (equalp (list :tempo (mt:make-tempo :bpm 120)) out))))
   (testing "no USE-VALUE for an unknown key"
-    (let ((restarts (handler-case (normalize-hints '(:colour "blue"))
-                      (invalid-hint (c) (mapcar #'restart-name (compute-restarts c))))))
-      (ok (member 'continue restarts))
-      (ok (not (member 'use-value restarts))))))
+    ;; Asked while the error is signalled: HANDLER-CASE would have unwound the
+    ;; restarts already. Those of the test run itself are left out.
+    (let* ((outside (compute-restarts))
+           (restarts (block nil
+                       (handler-bind ((invalid-hint
+                                        (lambda (c)
+                                          (return (mapcar #'restart-name
+                                                          (set-difference (compute-restarts c) outside))))))
+                         (normalize-hints '(:colour "blue"))))))
+      (ok (equal '(continue) restarts)))))
 
 (deftest normalize-hints-continue
   (let ((out (handler-bind ((invalid-hint #'continue))
